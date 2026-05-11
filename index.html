@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>綜合學習遊戲大廳</title>
+<style>
+    /* 基礎重置與排版 */
+    body {
+        background-color: #262626;
+        color: #ffffff;
+        font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+        margin: 0;
+        display: flex; /* 使用 Flexbox 將畫面分為左右兩塊 */
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    /* 左側選單區域 */
+    #sidebar {
+        width: 250px;
+        background-color: #1a1a1a;
+        padding: 20px;
+        box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        z-index: 10;
+    }
+
+    #sidebar h2 {
+        text-align: center;
+        margin-bottom: 20px;
+        color: #ffcc00;
+        border-bottom: 2px solid #333;
+        padding-bottom: 15px;
+    }
+
+    .menu-btn {
+        background-color: #333;
+        color: white;
+        border: none;
+        padding: 15px;
+        font-size: 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        text-align: left;
+        transition: background-color 0.2s;
+    }
+
+    .menu-btn:hover, .menu-btn.active {
+        background-color: #8c3628;
+    }
+
+    /* 右側主要遊戲區域 */
+    #main-content {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+    }
+
+    /* 頂部文字與按鈕區塊 */
+    #header {
+        text-align: center;
+        margin-top: 40px;
+        height: 150px;
+    }
+
+    h1 {
+        font-size: 42px;
+        margin-bottom: 20px;
+        font-weight: normal;
+        letter-spacing: 2px;
+    }
+
+    .button-group {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+    }
+
+    .action-btn {
+        border: none;
+        padding: 10px 30px;
+        font-size: 20px;
+        border-radius: 30px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: all 0.2s;
+    }
+
+    #play-btn { background-color: #8c3628; color: white; }
+    #play-btn:hover { background-color: #a84232; }
+    #next-btn { background-color: transparent; color: white; border: 2px solid #555; }
+    #next-btn:hover { background-color: #555; }
+
+    /* 遊戲互動區域 */
+    #game-area {
+        position: relative;
+        flex-grow: 1;
+        width: 100%;
+        max-width: 900px;
+    }
+
+    /* 可拖曳的物品 */
+    .item {
+        font-size: 80px;
+        position: absolute;
+        cursor: grab;
+        user-select: none;
+        transition: transform 0.1s;
+        filter: drop-shadow(0px 10px 10px rgba(0,0,0,0.5));
+    }
+
+    .item:active { cursor: grabbing; transform: scale(1.1); }
+
+    /* 目的地 (籃子或房子) */
+    #drop-zone {
+        font-size: 150px;
+        position: absolute;
+        bottom: 50px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 250px;
+        height: 200px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border: 4px dashed transparent;
+        border-radius: 20px;
+        transition: all 0.3s;
+    }
+
+    #drop-zone.drag-over {
+        border-color: #ffffff;
+        background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 系統提示訊息 */
+    #message {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 28px;
+        font-weight: bold;
+        opacity: 0;
+        transition: opacity 0.3s;
+        pointer-events: none;
+    }
+</style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h2>遊戲大廳</h2>
+        <div style="color: #aaa; font-size: 14px; margin-bottom: 5px;">遊戲一：超市購物</div>
+        <button class="menu-btn active" onclick="loadLevel('fruits', this)">🍎 水果類</button>
+        <button class="menu-btn" onclick="loadLevel('supplies', this)">🧻 日常用品類</button>
+        
+        <div style="color: #aaa; font-size: 14px; margin-top: 15px; margin-bottom: 5px;">遊戲二：動物回家</div>
+        <button class="menu-btn" onclick="loadLevel('animals', this)">🐶 動物類</button>
+    </div>
+
+    <div id="main-content">
+        <div id="header">
+            <h1 id="target-name">選擇左側關卡開始</h1>
+            <div class="button-group">
+                <button id="play-btn" class="action-btn">語音播放</button>
+                <button id="next-btn" class="action-btn">下一題</button>
+            </div>
+        </div>
+
+        <div id="game-area">
+            <div id="message">正確！</div>
+            <div id="items-container"></div>
+            <div id="drop-zone">🛒</div>
+        </div>
+    </div>
+
+<script>
+    // 遊戲資料庫 (分為三個類別)
+    const gameData = {
+        fruits: {
+            targetIcon: '🛒', // 購物籃
+            items: [
+                { id: 'apple', zh: '蘋果', en: 'Apple', icon: '🍎' },
+                { id: 'banana', zh: '香蕉', en: 'Banana', icon: '🍌' },
+                { id: 'grape', zh: '葡萄', en: 'Grape', icon: '🍇' },
+                { id: 'watermelon', zh: '西瓜', en: 'Watermelon', icon: '🍉' }
+            ]
+        },
+        supplies: {
+            targetIcon: '🛒', // 購物籃
+            items: [
+                { id: 'tissue', zh: '衛生紙', en: 'Toilet Paper', icon: '🧻' },
+                { id: 'soap', zh: '洗手乳', en: 'Soap', icon: '🧴' },
+                { id: 'toothbrush', zh: '牙刷', en: 'Toothbrush', icon: '🪥' },
+                { id: 'cup', zh: '水杯', en: 'Cup', icon: '🥛' }
+            ]
+        },
+        animals: {
+            targetIcon: '🏠', // 動物小屋
+            items: [
+                { id: 'dog', zh: '小狗', en: 'Dog', icon: '🐶' },
+                { id: 'cat', zh: '小貓', en: 'Cat', icon: '🐱' },
+                { id: 'rabbit', zh: '兔子', en: 'Rabbit', icon: '🐰' },
+                { id: 'elephant', zh: '大象', en: 'Elephant', icon: '🐘' }
+            ]
+        }
+    };
+
+    // 固定的四個排版位置，避免重疊
+    const fixedPositions = [
+        { top: '15%', left: '15%' },
+        { top: '65%', left: '20%' },
+        { top: '60%', left: '70%' },
+        { top: '25%', left: '75%' }
+    ];
+
+    let currentItems = [];
+    let currentTarget = null;
+    
+    const targetNameEl = document.getElementById('target-name');
+    const itemsContainer = document.getElementById('items-container');
+    const dropZone = document.getElementById('drop-zone');
+    const messageEl = document.getElementById('message');
+
+    // 切換關卡的主要函式
+    function loadLevel(categoryKey, btnElement) {
+        // 1. 更新選單按鈕的視覺狀態 (反白顯示目前選取的關卡)
+        document.querySelectorAll('.menu-btn').forEach(btn => btn.classList.remove('active'));
+        if (btnElement) btnElement.classList.add('active');
+
+        // 2. 取得該關卡的資料
+        const levelData = gameData[categoryKey];
+        currentItems = levelData.items;
+        
+        // 3. 更換目標圖示 (購物籃 或 房子)
+        dropZone.textContent = levelData.targetIcon;
+
+        // 4. 清空舊的物品並重新產生新的物品
+        itemsContainer.innerHTML = '';
+        
+        // 將物品隨機打亂，再放進固定位置，增加遊戲變化
+        let shuffledItems = [...currentItems].sort(() => 0.5 - Math.random());
+        
+        shuffledItems.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'item';
+            div.draggable = true;
+            div.id = item.id;
+            div.textContent = item.icon;
+            div.style.top = fixedPositions[index].top;
+            div.style.left = fixedPositions[index].left;
+            
+            // 綁定拖曳事件
+            div.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', e.target.id);
+                setTimeout(() => { e.target.style.opacity = '0.4'; }, 0);
+            });
+            div.addEventListener('dragend', (e) => {
+                e.target.style.opacity = '1';
+            });
+
+            itemsContainer.appendChild(div);
+        });
+
+        // 5. 抽出第一題
+        setNewTarget();
+    }
+
+    // 隨機出題
+    function setNewTarget() {
+        const randomIndex = Math.floor(Math.random() * currentItems.length);
+        currentTarget = currentItems[randomIndex];
+        targetNameEl.textContent = `${currentTarget.zh} (${currentTarget.en})`;
+    }
+
+    // 綁定按鈕
+    document.getElementById('next-btn').addEventListener('click', setNewTarget);
+    document.getElementById('play-btn').addEventListener('click', () => {
+        if (!currentTarget) return;
+        const utterance = new SpeechSynthesisUtterance(currentTarget.zh);
+        utterance.lang = 'zh-TW'; 
+        window.speechSynthesis.speak(utterance);
+    });
+
+    // 放置區邏輯
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault(); 
+        dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const draggedId = e.dataTransfer.getData('text/plain');
+
+        if (draggedId === currentTarget.id) {
+            showMessage("答對了！✅", "#4CAF50");
+            setTimeout(setNewTarget, 1500);
+        } else {
+            showMessage("放錯囉，請再試一次！❌", "#FF5252");
+        }
+    });
+
+    // 顯示訊息輔助
+    function showMessage(text, color) {
+        messageEl.textContent = text;
+        messageEl.style.color = color;
+        messageEl.style.opacity = "1";
+        setTimeout(() => { messageEl.style.opacity = "0"; }, 1500);
+    }
+
+    // 網頁載入時，預設先載入「水果類」關卡
+    loadLevel('fruits', document.querySelector('.menu-btn'));
+</script>
+</body>
+</html>
